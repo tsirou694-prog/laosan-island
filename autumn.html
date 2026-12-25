@@ -6277,7 +6277,7 @@ function takeSnapshot(){
   const k=min(1,1280/max(canvas.width,canvas.height)),shot=document.createElement('canvas');
   shot.width=Math.round(canvas.width*k);shot.height=Math.round(canvas.height*k);
   shot.getContext('2d').drawImage(canvas,0,0,shot.width,shot.height);
-  addPhotoToTree(shot.toDataURL('image/jpeg',.82),isIndoors?'雨天手账':'秋日庭院');
+  const photoUrl=shot.toDataURL('image/jpeg',.82),caption=isIndoors?'雨天手账':'秋日庭院';addPhotoToTree(photoUrl,caption);window.__laosanDownloadPolaroid(photoUrl,caption,'秋日');
   showToast(`已拍下并挂上照片树（${photoData.length}/${MAX_TREE_PHOTOS}）`);
 }
 function renderPhotoGrid(){
@@ -6310,7 +6310,7 @@ function toggleRecording(){
   let stream;
   const finish=()=>{stream?.getTracks().forEach(track=>track.stop());mediaRecorder=null;state(false)};
   try{
-    const mimeType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported?.(t));
+    const mimeType=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
     stream=canvas.captureStream(30);
     const rec=new MediaRecorder(stream,mimeType?{mimeType}:{}), chunks=[];
     mediaRecorder=rec;
@@ -6822,7 +6822,7 @@ window.__autumnDebug={world,cam,renderer,orbit,family,actors,choose,enterHouse,e
     try {
       if (typeof Xr !== 'undefined' && Xr && Xr.recorder && Xr.recorder.active) return true;
     } catch (e) {}
-    const recBtn = document.querySelector('#btnRec.recording, #wBtnRecord.rec-active, [data-recording="true"]');
+    const recBtn = document.querySelector('#btnRec.recording, #btnRecord.rec-active, #wBtnRecord.rec-active, [data-recording="true"]');
     return !!recBtn;
   }
 
@@ -6876,6 +6876,30 @@ window.__autumnDebug={world,cam,renderer,orbit,family,actors,choose,enterHouse,e
     try { localStorage.setItem(CFG.lastSeasonStorageKey, CFG.currentSeason); } catch (e) {}
   });
 
+  // Polaroid-style instant download helper (used by patched takeSnapshot, keeps Photo Tree intact)
+  window.__laosanDownloadPolaroid = function(dataUrl, caption, dateLabel){
+    try {
+      const img = new Image();
+      img.onload = function(){
+        let outUrl = dataUrl;
+        try {
+          if (typeof renderPolaroidCanvas === 'function') {
+            const c = renderPolaroidCanvas(img, caption || '老三的小岛', dateLabel || '');
+            outUrl = c.toDataURL('image/jpeg', 0.92);
+          }
+        } catch (e) {}
+        const a = document.createElement('a');
+        a.href = outUrl;
+        a.download = 'laosan-' + CFG.currentSeason + '-polaroid-' + Date.now() + '.jpg';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      img.src = dataUrl;
+    } catch (e) {}
+  };
+
+
   // Inject seasonal MP3 tracks into existing playlist (no second player, no autoplay)
   (function injectSeasonalMusic(){
     const list = (window.__LAOSAN_MERGE_CONFIG__.music && window.__LAOSAN_MERGE_CONFIG__.music.tracks) || [];
@@ -6887,7 +6911,7 @@ window.__autumnDebug={world,cam,renderer,orbit,family,actors,choose,enterHouse,e
       url: t.url
     }));
     if (toAdd.length) {
-      tracks.unshift(...toAdd);
+      tracks.splice(0, tracks.length, ...toAdd);
       if (typeof currentTrackIdx !== 'undefined') currentTrackIdx = 0;
       try { if (typeof renderTrackList === 'function') renderTrackList(); } catch (e) {}
     }

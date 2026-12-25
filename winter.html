@@ -5932,7 +5932,7 @@ try {
     try {
       if (typeof Xr !== 'undefined' && Xr && Xr.recorder && Xr.recorder.active) return true;
     } catch (e) {}
-    const recBtn = document.querySelector('#btnRec.recording, #wBtnRecord.rec-active, [data-recording="true"]');
+    const recBtn = document.querySelector('#btnRec.recording, #btnRecord.rec-active, #wBtnRecord.rec-active, [data-recording="true"]');
     return !!recBtn;
   }
 
@@ -5989,9 +5989,11 @@ try {
   (function connectWinterMusic(){
     const music = Xr?.musicConsole?.music;
     if (!music) return;
+    window.__LAOSAN_WINTER_MUSIC__ = music;
+    window.__LAOSAN_WINTER_REC__ = Xr.recorder;
     const list = window.__LAOSAN_MERGE_CONFIG__.music.tracks;
     if (list.length) {
-      music.entries.unshift(...list.map(t => ({ title: t.title, url: t.url, seasonal: true })));
+      music.entries.splice(0, music.entries.length, ...list.map(t => ({ title: t.title, url: t.url, seasonal: true })));
       music.current = 0;
     }
     const label = document.createElement('label');
@@ -6020,21 +6022,7 @@ try {
   (function injectPortraitCard(){
     const cfg = window.__LAOSAN_MERGE_CONFIG__.familyPortrait;
     if (!cfg || !cfg.enabled || !cfg.src) return;
-    function mountPortrait(host){
-      if (!host || host.querySelector('#laosanFixedPortraitSlot')) return;
-      const wrap = document.createElement('div');
-      wrap.id = 'laosanFixedPortraitSlot';
-      wrap.style.cssText = 'margin:10px 0 6px;padding:8px;border-radius:10px;background:rgba(255,248,238,0.92);border:1px solid rgba(160,120,80,0.25);display:flex;align-items:center;gap:10px;';
-      const img = document.createElement('img');
-      img.src = cfg.src;
-      img.alt = cfg.label;
-      img.style.cssText = 'width:48px;height:72px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:#eee;cursor:pointer;';
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.setAttribute('aria-label', '查看一家三口合照');
-      open.style.cssText = 'padding:0;border:0;background:transparent;line-height:0;flex:none;';
-      open.appendChild(img);
-      open.onclick = function(){
+      function openPortrait(){
         const viewer = document.createElement('dialog');
         viewer.className = 'laosan-portrait-viewer';
         viewer.setAttribute('aria-label', cfg.label);
@@ -6053,7 +6041,31 @@ try {
         viewer.addEventListener('close', () => viewer.remove(), { once: true });
         document.body.appendChild(viewer);
         viewer.showModal();
-      };
+      }
+      const target = document.getElementById("btn-photo-album") || document.getElementById("wNavPhotos");
+      if (target && !document.getElementById("wFixedPortraitBtn")) {
+        const btn = document.createElement("button");
+        btn.id = "wFixedPortraitBtn";
+        btn.type = "button";
+        btn.textContent = "📌 全家福";
+        btn.onclick = openPortrait;
+        target.after(btn);
+      }
+    function mountPortrait(host){
+      if (!host || host.querySelector('#laosanFixedPortraitSlot')) return;
+      const wrap = document.createElement('div');
+      wrap.id = 'laosanFixedPortraitSlot';
+      wrap.style.cssText = 'margin:10px 0 6px;padding:8px;border-radius:10px;background:rgba(255,248,238,0.92);border:1px solid rgba(160,120,80,0.25);display:flex;align-items:center;gap:10px;';
+      const img = document.createElement('img');
+      img.src = cfg.src;
+      img.alt = cfg.label;
+      img.style.cssText = 'width:48px;height:72px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:#eee;cursor:pointer;';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.setAttribute('aria-label', '查看一家三口合照');
+      open.style.cssText = 'padding:0;border:0;background:transparent;line-height:0;flex:none;';
+      open.appendChild(img);
+      open.onclick = openPortrait;
       const meta = document.createElement('div');
       meta.style.cssText = 'font-size:12px;line-height:1.45;color:#4a3f37;';
       const title = document.createElement('div');

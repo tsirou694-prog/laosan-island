@@ -6654,7 +6654,7 @@ function takeSnapshot(){
  const url=snap.toDataURL('image/jpeg',0.90);
  const now=new Date();
  const cap=`春日留影 ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
- const replaced=addPhotoToTree(url,cap,{ts:now.getTime(),isSystemSnap:true});
+ const replaced=addPhotoToTree(url,cap,{ts:now.getTime(),isSystemSnap:true});try{if(window.__laosanDownloadPolaroid)window.__laosanDownloadPolaroid(url,cap,String(now.getFullYear()));}catch(e){}
  const msg=replaced?`📷 已替换最早的拍立得（树上满 ${MAX_TREE_PHOTOS} 张）`:`📷 已拍立得上树（${photoData.length}/${MAX_TREE_PHOTOS}）`;
  showToast(msg,'下载原图',()=>{
   const a=document.createElement('a');a.href=url;a.download=`老三的小岛-春景拍立得-${Date.now()}.jpg`;a.click();
@@ -6708,7 +6708,7 @@ function toggleRecording(){
   showToast('当前浏览器不支持画布录屏，建议使用 Mac Chrome');return;
  }
  const stream=canvas.captureStream(30);
- const mime=['video/webm;codecs=vp9','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+ const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
  try{
   mediaRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
  }catch(e){showToast('录屏启动失败，请使用 Mac Chrome');return}
@@ -7226,7 +7226,7 @@ document.body.dataset.ready='true';
     try {
       if (typeof Xr !== 'undefined' && Xr && Xr.recorder && Xr.recorder.active) return true;
     } catch (e) {}
-    const recBtn = document.querySelector('#btnRec.recording, #wBtnRecord.rec-active, [data-recording="true"]');
+    const recBtn = document.querySelector('#btnRec.recording, #btnRecord.rec-active, #wBtnRecord.rec-active, [data-recording="true"]');
     return !!recBtn;
   }
 
@@ -7280,6 +7280,30 @@ document.body.dataset.ready='true';
     try { localStorage.setItem(CFG.lastSeasonStorageKey, CFG.currentSeason); } catch (e) {}
   });
 
+  // Polaroid-style instant download helper (used by patched takeSnapshot, keeps Photo Tree intact)
+  window.__laosanDownloadPolaroid = function(dataUrl, caption, dateLabel){
+    try {
+      const img = new Image();
+      img.onload = function(){
+        let outUrl = dataUrl;
+        try {
+          if (typeof renderPolaroidCanvas === 'function') {
+            const c = renderPolaroidCanvas(img, caption || '老三的小岛', dateLabel || '');
+            outUrl = c.toDataURL('image/jpeg', 0.92);
+          }
+        } catch (e) {}
+        const a = document.createElement('a');
+        a.href = outUrl;
+        a.download = 'laosan-' + CFG.currentSeason + '-polaroid-' + Date.now() + '.jpg';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      img.src = dataUrl;
+    } catch (e) {}
+  };
+
+
   // Inject seasonal MP3 tracks into existing playlist (no second player, no autoplay)
   (function injectSeasonalMusic(){
     const list = (window.__LAOSAN_MERGE_CONFIG__.music && window.__LAOSAN_MERGE_CONFIG__.music.tracks) || [];
@@ -7291,7 +7315,7 @@ document.body.dataset.ready='true';
       type: 'local', url: t.url
     }));
     if (toAdd.length) {
-      tracks.unshift(...toAdd);
+      tracks.splice(0, tracks.length, ...toAdd);
       if (typeof currentTrackIdx !== 'undefined') currentTrackIdx = 0;
       try { if (typeof renderTrackList === 'function') renderTrackList(); } catch (e) {}
     }
