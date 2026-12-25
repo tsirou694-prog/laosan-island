@@ -393,7 +393,7 @@ body>canvas{position:fixed;width:100%!important;height:100%!important;display:bl
 @media (max-width:350px){.pill-bar button{padding:4px 3px;font-size:11px}.brand-tag{font-size:10px}}
 
 </style>
-<style id="merge-001-style">#seasonModal { display: none !important; } #btnAnchors { display: none !important; } .laosan-portrait-viewer::backdrop { background: rgba(20,16,14,0.82); }</style>
+<style id="merge-001-style">#seasonModal { display: none !important; } #btnAnchors { display: none !important; }</style>
 </head>
 <body>
 <div id="sky">
@@ -5389,7 +5389,7 @@ function rebuildPhotoTreeMeshes(){
   updatePhotoBadge();
 }
 function addPhotoToTree(dataUrl,caption){
-  if(photoData.length>=MAX_TREE_PHOTOS)photoData.shift();
+  if(photoData.length>=MAX_TREE_PHOTOS)photoData.splice(photoData[0]?.fixed ? 1 : 0, 1);
   const d=new Date();photoData.push({dataUrl,caption:caption||'夏日瞬间',date:`${d.getMonth()+1}/${d.getDate()}`});
   savePhotosToStorage();rebuildPhotoTreeMeshes();
 }
@@ -6754,10 +6754,10 @@ function interactWithLaosan(fromChain=false){
 }
 function takeSnapshot(){
   renderer.render(world,cam);
-  const k=min(1,1280/max(canvas.width,canvas.height)),shot=document.createElement('canvas');
+  const k=1,shot=document.createElement('canvas');
   shot.width=Math.round(canvas.width*k);shot.height=Math.round(canvas.height*k);
   shot.getContext('2d').drawImage(canvas,0,0,shot.width,shot.height);
-  const _pUrl=shot.toDataURL('image/jpeg',.86),_pCap=isIndoors?'夏日小屋':'夏日庭院';addPhotoToTree(_pUrl,_pCap);try{if(window.__laosanDownloadPolaroid)window.__laosanDownloadPolaroid(_pUrl,_pCap,'Summer');}catch(e){}
+  const _pUrl=shot.toDataURL('image/jpeg',.94),_pCap=isIndoors?'夏日小屋':'夏日庭院';addPhotoToTree(_pUrl,_pCap);try{if(window.__laosanDownloadPolaroid)window.__laosanDownloadPolaroid(_pUrl,_pCap,'Summer');}catch(e){}
   showToast(`已拍下并挂上照片树（${photoData.length}/${MAX_TREE_PHOTOS}）`);
 }
 function renderPhotoGrid(){
@@ -7055,9 +7055,8 @@ choose(2,true);
 const initMsg=document.getElementById('msg');if(initMsg)initMsg.remove();
 document.body.dataset.ready='true';
 
-// MERGE-001 runtime
 (function(){
-  const CFG = {"mergeVersion": "MERGE-001", "mode": "web", "currentSeason": "summer", "defaultSeason": "spring", "lastSeasonStorageKey": "laosan_last_season_v1", "audioPrefsStorageKey": "laosan_audio_prefs_v1", "urls": {"spring": "./spring.html", "summer": "./summer.html", "autumn": "./autumn.html", "winter": "./winter.html"}, "music": {"status": "integrated", "includeInWeb": true, "variant": "web_128k", "tracks": [{"id": "summer-1", "file": "palm-breeze-nap.mp3", "title": "Palm Breeze Nap", "url": "./audio/summer/palm-breeze-nap.mp3"}, {"id": "summer-2", "file": "sea-glass-evening.mp3", "title": "Sea Glass Evening", "url": "./audio/summer/sea-glass-evening.mp3"}, {"id": "summer-3", "file": "tide-pools-at-twilight.mp3", "title": "Tide Pools at Twilight", "url": "./audio/summer/tide-pools-at-twilight.mp3"}, {"id": "summer-4", "file": "porchlight-golden-hour.mp3", "title": "Porchlight Golden Hour", "url": "./audio/summer/porchlight-golden-hour.mp3"}]}, "familyPortrait": {"enabled": true, "src": "./assets/family-portrait.webp", "label": "一家三口 · 四季合照", "status": "enabled_in_both_web_and_offline"}};
+  const CFG = {"mergeVersion": "MERGE-001-v3", "mode": "web", "currentSeason": "summer", "defaultSeason": "spring", "lastSeasonStorageKey": "laosan_last_season_v1", "audioPrefsStorageKey": "laosan_audio_prefs_v1", "urls": {"spring": "./spring.html", "summer": "./summer.html", "autumn": "./autumn.html", "winter": "./winter.html"}, "music": {"status": "integrated", "includeInWeb": true, "variant": "web_128k", "autoplayOnEnter": true, "tracks": [{"id": "summer-1", "file": "palm-breeze-nap.mp3", "title": "Palm Breeze Nap", "url": "./audio/summer/palm-breeze-nap.mp3"}, {"id": "summer-2", "file": "sea-glass-evening.mp3", "title": "Sea Glass Evening", "url": "./audio/summer/sea-glass-evening.mp3"}, {"id": "summer-3", "file": "tide-pools-at-twilight.mp3", "title": "Tide Pools at Twilight", "url": "./audio/summer/tide-pools-at-twilight.mp3"}, {"id": "summer-4", "file": "porchlight-golden-hour.mp3", "title": "Porchlight Golden Hour", "url": "./audio/summer/porchlight-golden-hour.mp3"}]}, "familyPortrait": {"enabled": true, "src": "./assets/family-portrait.webp", "label": "一家三口 · 四季合照", "status": "enabled_in_both_web_and_offline"}};
   window.__LAOSAN_MERGE_CONFIG__ = CFG;
 
   try {
@@ -7091,7 +7090,7 @@ document.body.dataset.ready='true';
 
   function stopAllAudio(){
     try { if (typeof stopPlayback === 'function') stopPlayback(); } catch (e) {}
-    try { if (typeof Xr !== 'undefined' && Xr?.musicConsole?.music) { Xr.musicConsole.music.pause(); syncMusicUI(); } } catch (e) {}
+    try { if (window.__LAOSAN_WINTER_MUSIC__ && typeof window.__LAOSAN_WINTER_MUSIC__.pause === 'function') window.__LAOSAN_WINTER_MUSIC__.pause(); } catch (e) {}
     try {
       document.querySelectorAll('audio,video').forEach(el => {
         try { el.pause(); } catch (err) {}
@@ -7104,7 +7103,7 @@ document.body.dataset.ready='true';
       if (typeof mediaRecorder !== 'undefined' && mediaRecorder && mediaRecorder.state === 'recording') return true;
     } catch (e) {}
     try {
-      if (typeof Xr !== 'undefined' && Xr && Xr.recorder && Xr.recorder.active) return true;
+      if (window.__LAOSAN_WINTER_REC__ && window.__LAOSAN_WINTER_REC__.active) return true;
     } catch (e) {}
     const recBtn = document.querySelector('#btnRec.recording, #btnRecord.rec-active, #wBtnRecord.rec-active, [data-recording="true"]');
     return !!recBtn;
@@ -7128,15 +7127,14 @@ document.body.dataset.ready='true';
     return true;
   }
 
-  window.SeasonBridge = {
-    ...window.SeasonBridge,
+  window.SeasonBridge = Object.assign(window.SeasonBridge || {}, {
     springUrl: CFG.urls.spring,
     summerUrl: CFG.urls.summer,
     autumnUrl: CFG.urls.autumn,
     winterUrl: CFG.urls.winter,
     get current(){ return CFG.currentSeason; },
     switchTo: safeSwitchSeason
-  };
+  });
   if (window.SeasonApp) {
     window.SeasonApp.switchTo = safeSwitchSeason;
   }
@@ -7150,28 +7148,52 @@ document.body.dataset.ready='true';
     }
   });
 
-  window.addEventListener('pagehide', () => {
-    saveAudioPrefs();
-    stopAllAudio();
-  });
-  window.addEventListener('pageshow', event => {
-    if (!event.persisted) return;
-    restoreAudioPrefs();
-    try { localStorage.setItem(CFG.lastSeasonStorageKey, CFG.currentSeason); } catch (e) {}
-  });
+  window.addEventListener('pagehide', stopAllAudio);
+  window.addEventListener('beforeunload', saveAudioPrefs);
+  restoreAudioPrefs();
 
-  // Polaroid-style instant download helper (used by patched takeSnapshot, keeps Photo Tree intact)
+  // High-resolution Polaroid instant download (1280px wide, native aspect ratio, JPEG 0.94)
   window.__laosanDownloadPolaroid = function(dataUrl, caption, dateLabel){
     try {
       const img = new Image();
       img.onload = function(){
-        let outUrl = dataUrl;
-        try {
-          if (typeof renderPolaroidCanvas === 'function') {
-            const c = renderPolaroidCanvas(img, caption || '老三的小岛', dateLabel || '');
-            outUrl = c.toDataURL('image/jpeg', 0.92);
-          }
-        } catch (e) {}
+        const iw = img.naturalWidth || img.width || 1280;
+        const ih = img.naturalHeight || img.height || 720;
+        const targetPhotoW = Math.max(1280, Math.min(1920, iw));
+        const targetPhotoH = Math.round(targetPhotoW * (ih / iw));
+        const pad = Math.round(targetPhotoW * 0.045);
+        const bottom = Math.round(targetPhotoW * 0.14);
+        const c = document.createElement('canvas');
+        c.width = targetPhotoW + pad * 2;
+        c.height = targetPhotoH + pad + bottom;
+        const ctx = c.getContext('2d');
+        // Warm photographic paper base
+        ctx.fillStyle = '#fffdf8';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = 'rgba(195,180,158,0.65)';
+        ctx.lineWidth = Math.max(2, Math.round(c.width * 0.002));
+        ctx.strokeRect(1, 1, c.width - 2, c.height - 2);
+        // Sharp photo (high quality smoothing)
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, pad, pad, targetPhotoW, targetPhotoH);
+        // Subtle inner edge frame
+        ctx.strokeStyle = 'rgba(80,65,50,0.12)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pad, pad, targetPhotoW, targetPhotoH);
+        // Caption & date
+        ctx.fillStyle = '#4b3e30';
+        ctx.textAlign = 'center';
+        const titleSize = Math.round(targetPhotoW * 0.032);
+        const dateSize = Math.round(targetPhotoW * 0.022);
+        ctx.font = '600 ' + titleSize + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText((caption || '老三的小岛').slice(0, 20), c.width / 2, targetPhotoH + pad + Math.round(bottom * 0.45));
+        if (dateLabel) {
+          ctx.fillStyle = '#968877';
+          ctx.font = dateSize + 'px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+          ctx.fillText(String(dateLabel), c.width / 2, targetPhotoH + pad + Math.round(bottom * 0.78));
+        }
+        const outUrl = c.toDataURL('image/jpeg', 0.94);
         const a = document.createElement('a');
         a.href = outUrl;
         a.download = 'laosan-' + CFG.currentSeason + '-polaroid-' + Date.now() + '.jpg';
@@ -7184,89 +7206,133 @@ document.body.dataset.ready='true';
   };
 
 
-  // Inject seasonal MP3 tracks into existing playlist (no second player, no autoplay)
+  // Replace built-in synth tracks with seasonal MP3s only + autoplay with first-gesture fallback
   (function injectSeasonalMusic(){
     const list = (window.__LAOSAN_MERGE_CONFIG__.music && window.__LAOSAN_MERGE_CONFIG__.music.tracks) || [];
     if (!list.length || typeof tracks === 'undefined' || !Array.isArray(tracks)) return;
-    const existingUrls = new Set(tracks.map(t => t.url).filter(Boolean));
-    const toAdd = list.filter(t => !existingUrls.has(t.url)).map(t => ({
+    const toAdd = list.map(t => ({
       id: t.id,
-      name: "\u266a " + t.title,
+      name: '♪ ' + t.title,
       url: t.url
     }));
-    if (toAdd.length) {
-      tracks.splice(0, tracks.length, ...toAdd);
-      if (typeof currentTrackIdx !== 'undefined') currentTrackIdx = 0;
-      try { if (typeof renderTrackList === 'function') renderTrackList(); } catch (e) {}
+    tracks.splice(0, tracks.length, ...toAdd);
+    if (typeof currentTrackIdx !== 'undefined') currentTrackIdx = 0;
+    try { if (typeof renderTrackList === 'function') renderTrackList(); } catch (e) {}
+
+    // Autoplay on enter (respecting browser autoplay policy with one-time gesture unlock)
+    let userPaused = false;
+    const ppBtn = document.getElementById('btnPlayPause');
+    if (ppBtn) ppBtn.addEventListener('click', () => {
+      setTimeout(() => {
+        if (typeof isPlaying !== 'undefined' && !isPlaying) userPaused = true;
+      }, 50);
+    });
+    function tryPlay(){
+      if (userPaused) return;
+      try {
+        if (typeof isPlaying !== 'undefined' && isPlaying) return;
+        if (typeof startPlayback === 'function') startPlayback();
+      } catch (e) {}
     }
+    setTimeout(tryPlay, 260);
+    const unlock = () => {
+      tryPlay();
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+    document.addEventListener('pointerdown', unlock, { passive: true });
+    document.addEventListener('keydown', unlock, { passive: true });
   })();
 
-  restoreAudioPrefs();
 
-  // Fixed family portrait card inside existing photo panel (no floating screen overlay, no 3D model edit)
+  // Fixed family portrait on 3D Photo Tree + #treeModal card + click-to-zoom
   (function injectPortraitCard(){
     const cfg = window.__LAOSAN_MERGE_CONFIG__.familyPortrait;
     if (!cfg || !cfg.enabled || !cfg.src) return;
-    function mountPortrait(host){
-      if (!host || host.querySelector('#laosanFixedPortraitSlot')) return;
+    function openZoom(){
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(20,16,14,0.86);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;';
+      const big = document.createElement('img');
+      big.src = cfg.src;
+      big.alt = cfg.label;
+      big.style.cssText = 'max-width:92vw;max-height:88vh;object-fit:contain;border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,0.45);';
+      ov.appendChild(big);
+      ov.onclick = () => ov.remove();
+      document.body.appendChild(ov);
+    }
+
+    // Pin fixed family portrait directly onto the 3D Photo Tree slot #0 (visible in scene without opening modal!)
+    try {
+      if (typeof photoData !== 'undefined' && Array.isArray(photoData)) {
+        const hasFixed = photoData.some(p => p && (p.fixed || p.dataUrl === cfg.src));
+        if (!hasFixed) {
+          photoData.unshift({
+            id: 'fixed-family-portrait',
+            dataUrl: cfg.src,
+            caption: '一家三口',
+            date: '四季合照',
+            fixed: true,
+            ts: 0
+          });
+        }
+        if (typeof rebuildPhotoTreeMeshes === 'function') rebuildPhotoTreeMeshes();
+        // Protect fixed portrait from accidental removal
+        if (typeof removePhotoFromTree === 'function' && !removePhotoFromTree.__laosanGuarded) {
+          const _origRemove = removePhotoFromTree;
+          removePhotoFromTree = function(idx){
+            if (photoData[idx] && photoData[idx].fixed) {
+              try { if (typeof showToast === 'function') showToast('固定全家福不可取下'); } catch (e) {}
+              return;
+            }
+            return _origRemove.apply(this, arguments);
+          };
+          removePhotoFromTree.__laosanGuarded = true;
+        }
+      }
+    } catch (e) {}
+
+    const treeModal = document.getElementById('treeModal');
+    const photoGrid = document.getElementById('photoGrid');
+    if (treeModal && !document.getElementById('laosanFixedPortraitSlot')) {
       const wrap = document.createElement('div');
       wrap.id = 'laosanFixedPortraitSlot';
-      wrap.style.cssText = 'margin:10px 0 6px;padding:8px;border-radius:10px;background:rgba(255,248,238,0.92);border:1px solid rgba(160,120,80,0.25);display:flex;align-items:center;gap:10px;';
+      wrap.style.cssText = 'margin:8px 0 12px;padding:10px;border-radius:12px;background:rgba(255,248,238,0.96);border:1px solid rgba(160,120,80,0.28);display:flex;align-items:center;gap:12px;';
       const img = document.createElement('img');
       img.src = cfg.src;
       img.alt = cfg.label;
-      img.style.cssText = 'width:48px;height:72px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:#eee;cursor:pointer;';
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.setAttribute('aria-label', '查看一家三口合照');
-      open.style.cssText = 'padding:0;border:0;background:transparent;line-height:0;flex:none;';
-      open.appendChild(img);
-      open.onclick = function(){
-        const viewer = document.createElement('dialog');
-        viewer.className = 'laosan-portrait-viewer';
-        viewer.setAttribute('aria-label', cfg.label);
-        viewer.style.cssText = 'padding:0;border:0;background:transparent;max-width:94vw;max-height:90vh;';
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.setAttribute('aria-label', '关闭合照');
-        close.style.cssText = 'padding:0;border:0;background:transparent;line-height:0;cursor:zoom-out;';
-        const big = document.createElement('img');
-        big.src = cfg.src;
-        big.alt = cfg.label;
-        big.style.cssText = 'width:auto;height:auto;max-width:92vw;max-height:88vh;object-fit:contain;border-radius:10px;';
-        close.appendChild(big);
-        viewer.appendChild(close);
-        close.onclick = () => viewer.close();
-        viewer.addEventListener('close', () => viewer.remove(), { once: true });
-        document.body.appendChild(viewer);
-        viewer.showModal();
-      };
+      img.style.cssText = 'width:56px;height:84px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:#eee;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.12);';
+      img.onclick = openZoom;
       const meta = document.createElement('div');
-      meta.style.cssText = 'font-size:12px;line-height:1.45;color:#4a3f37;';
+      meta.style.cssText = 'font-size:13px;line-height:1.45;color:#4a3f37;';
       const title = document.createElement('div');
       title.textContent = '📌 ' + cfg.label;
       title.style.cssText = 'font-weight:600;margin-bottom:2px;';
       const sub = document.createElement('div');
-      sub.textContent = '固定合照（独立保留，点击查看大图）';
-      sub.style.cssText = 'opacity:.78;font-size:11px;';
+      sub.textContent = '已挂在 3D 照片树首位（只读保留，点击查看大图）';
+      sub.style.cssText = 'opacity:.78;font-size:12px;';
       meta.appendChild(title);
       meta.appendChild(sub);
-      wrap.appendChild(open);
+      wrap.appendChild(img);
       wrap.appendChild(meta);
-      const gallery = host.querySelector('#photoGrid, .memory-list');
-      if (gallery) gallery.before(wrap);
-      else host.appendChild(wrap);
+      if (photoGrid && photoGrid.parentNode) {
+        photoGrid.parentNode.insertBefore(wrap, photoGrid);
+      } else {
+        treeModal.appendChild(wrap);
+      }
     }
-    const host = document.querySelector('#treeModal .modal-card');
-    if (host) {
-      mountPortrait(host);
-    } else if (typeof ju !== 'undefined') {
-      const originalGetAlbum = ju.getPhotoAlbum.bind(ju);
-      ju.getPhotoAlbum = function(){
-        const album = originalGetAlbum();
-        mountPortrait(album.editor.querySelector('.memory-editor-body'));
-        return album;
-      };
+    if (window.__LAOSAN_MERGE_CONFIG__.currentSeason === 'winter' && !document.getElementById('wFixedPortraitBtn')) {
+      const target = document.getElementById('btn-photo-album') || document.getElementById('wNavPhotos');
+      if (target && target.parentNode) {
+        const btn = document.createElement('button');
+        btn.id = 'wFixedPortraitBtn';
+        btn.type = 'button';
+        btn.textContent = '📌 全家福';
+        btn.title = '查看固定全家福合照';
+        btn.className = target.className || '';
+        btn.style.cssText = 'margin-left:6px;cursor:pointer;';
+        btn.onclick = openZoom;
+        target.parentNode.insertBefore(btn, target.nextSibling);
+      }
     }
   })();
 
@@ -7275,4 +7341,7 @@ document.body.dataset.ready='true';
 requestAnimationFrame(animate);
 
 })().catch(err=>{console.error(err);const m=document.getElementById('msg');if(m)m.textContent=err&&err.message==='NO_GZIP'?'浏览器版本偏旧，无法解压模型。请升级到 iOS 16.4+ / Chrome 80+ 后再打开。':'打开失败，请使用新版 Chrome 或 Safari 浏览器。';});
-</script></body></html>
+</script>
+
+
+</body></html>
