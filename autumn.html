@@ -6843,14 +6843,15 @@ window.__autumnDebug={world,cam,renderer,orbit,family,actors,choose,enterHouse,e
     return true;
   }
 
-  window.SeasonBridge = Object.assign(window.SeasonBridge || {}, {
+  window.SeasonBridge = {
+    ...window.SeasonBridge,
     springUrl: CFG.urls.spring,
     summerUrl: CFG.urls.summer,
     autumnUrl: CFG.urls.autumn,
     winterUrl: CFG.urls.winter,
     get current(){ return CFG.currentSeason; },
     switchTo: safeSwitchSeason
-  });
+  };
   if (window.SeasonApp) {
     window.SeasonApp.switchTo = safeSwitchSeason;
   }
