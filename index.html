@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>老三的小岛 · 四季合稿</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f6f2eb; color: #3a322c;
+    }
+    .card {
+      text-align: center; padding: 24px 28px; border-radius: 16px;
+      background: rgba(255,255,255,0.88); box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      max-width: 360px;
+    }
+    h1 { font-size: 18px; margin: 0 0 8px; font-weight: 600; }
+    p { font-size: 13px; margin: 0 0 14px; color: #6e635b; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .links a {
+      text-decoration: none; font-size: 13px; padding: 6px 12px; border-radius: 999px;
+      background: #efe8dc; color: #3a322c; transition: background .15s;
+    }
+    .links a:hover { background: #e2d7c5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>正在前往老三的小岛…</h1>
+    <p>若浏览器未自动跳转，请点击下方季节：</p>
+    <div class="links">
+      <a href="./spring.html">🌸 春岛</a>
+      <a href="./summer.html">🍉 夏岛</a>
+      <a href="./autumn.html">🍂 秋岛</a>
+      <a href="./winter.html">❄️ 冬岛</a>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const DEFAULT_SEASON = "spring";
+      const LAST_KEY = "laosan_last_season_v1";
+      const SEASON_URLS = {"spring": "spring.html", "summer": "summer.html", "autumn": "autumn.html", "winter": "winter.html"};
+      let target = DEFAULT_SEASON;
+      try {
+        const saved = localStorage.getItem(LAST_KEY);
+        if (saved && Object.prototype.hasOwnProperty.call(SEASON_URLS, saved)) {
+          target = saved;
+        }
+      } catch (e) {
+        target = DEFAULT_SEASON;
+      }
+      const nextUrl = SEASON_URLS[target] || SEASON_URLS[DEFAULT_SEASON];
+      if (nextUrl) {
+        location.replace('./' + nextUrl);
+      }
+    })();
+  </script>
+</body>
+</html>
