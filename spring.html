@@ -4754,6 +4754,101 @@ function setPawPath(path,u,ds){
  else dogAnchor.rotation.y+=Math.max(-1.34*ds,Math.min(1.34*ds,Math.atan2(sin(turn),cos(turn))));
 }
 setPawPath(gardenLegs[0],0);
+// Paw-driven litter. Simulate in the path's frame so petals stay behind the moving dog.
+function makePawScatter(root,dog,geometry,spring){
+  const mesh=new xu(geometry,new me({color:0xffffff,side:2,roughness:.84,
+    emissive:spring?0x421322:0x613007,emissiveIntensity:spring?.14:.46}),12);
+  mesh.name=spring?'LaosanCherrySteps':'LaosanGinkgoSteps';
+  mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;mesh.raycast=()=>{};root.add(mesh);
+  const paws=[],pool=[],tmp=new ce(),pos=V(),tint=new Mt();
+  dog.traverse(b=>{
+    const m=/^FrontPaw([LR])$/.exec(b.name.replace(/[._]/g,''));
+    if(b.isBone&&m)paws.push({b,armed:false});
+  });
+  const colors=spring?[0xff86af,0xffc4d8,0xfff1ee]:[0xffc336,0xf29322,0xffdc55];
+  for(let i=0;i<12;i++)pool.push({life:0,age:0});
+  let cursor=0;
+  function scatter(p,yaw,side){
+    if(spring&&Math.abs(p.x)<1.60&&Math.abs(p.z)<1.17)return;
+    const ground=spring?gardenSurface(p):surface(p.x,p.z);
+    for(let k=0;k<(spring?3:2);k++){
+      const v=pool[cursor];cursor=(cursor+1)%pool.length;
+      const a=yaw+side*(.83+k*.63+Math.random()*.28);
+      const range=(spring?.19:.15)+Math.random()*.16;
+      v.x=p.x;v.y=ground+.012;v.z=p.z;
+      v.dx=sin(a)*range;v.dz=cos(a)*range;
+      v.height=(spring?.135:.076)+Math.random()*(spring?.135:.095);
+      v.age=0;v.life=(spring?.72:.56)+Math.random()*.25;
+      v.angle=a;v.size=(spring?.088:.105)+Math.random()*.04;v.color=colors[k];
+    }
+  }
+  return function step(dt,visible,walking,anchor){
+    if(!visible||!walking)for(const paw of paws)paw.armed=false;
+    if(!visible){
+      if(mesh.visible)for(const v of pool)v.life=0;
+      mesh.visible=false;mesh.count=0;return;
+    }
+    if(walking)for(const paw of paws){
+      paw.b.getWorldPosition(pos);dog.worldToLocal(pos);
+      // Walk clip in rig space: stance .033, apex .058.
+      if(pos.y>.048)paw.armed=true;
+      if(!paw.armed||pos.y>.037)continue;
+      paw.armed=false;
+      const side=pos.x<0?-1:1;
+      dog.localToWorld(pos);root.worldToLocal(pos);
+      scatter(pos,anchor.rotation.y,side);
+    }
+    let n=0;
+    for(const v of pool){
+      if(v.age>=v.life)continue;
+      const u=Math.min(1,(v.age+=dt)/v.life),ease=u*(2-u);
+      const arc=4*u*(1-u),curl=sin(tau*u)*arc*.041;
+      tmp.position.set(v.x+ease*v.dx+curl,v.y+v.height*arc,v.z+ease*v.dz-curl*.45);
+      tmp.rotation.set(arc*.88+sin(tau*u)*.45,v.angle+u*3.3,arc*1.28);
+      tmp.scale.setScalar(v.size*Math.min(1,u*10,(1-u)*4));
+      tmp.updateMatrix();mesh.setMatrixAt(n,tmp.matrix);
+      mesh.setColorAt(n++,tint.setHex(v.color));
+    }
+    mesh.count=n;mesh.visible=n>0;
+    if(n){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+  };
+}
+const cherrySteps=makePawScatter(matGroup,laosan,floraGeo.DriftingPetal,true);
+// Blue butterfly, in the dog's local path frame.
+const springFriend=(()=>{
+ const body=group(dogAnchor),head=laosan.getObjectByName('Head'),q=head.quaternion.clone();
+ body.name='GardenBlue';body.visible=false;
+ const wings=[],sphere=new bc(1,12,8);
+ function dot(g,x,y,z,a,b,c,color){
+   const part=mesh(g,sphere,new me({color,roughness:.75,emissive:color,emissiveIntensity:.18}),x,y,z,false);
+   part.scale.set(a,b,c);part.raycast=()=>{};return part;
+ }
+ dot(body,0,0,0,.009,.009,.048,0x423455);
+ for(const sign of [-1,1]){
+   const w=group(body);wings.push(w);
+   dot(w,sign*.047,0,.021,.053,.009,.037,0x5558ab).rotation.y=-sign*.48;
+   dot(w,sign*.047,0,.021,.045,.011,.029,0x66dfff).rotation.y=-sign*.48;
+   dot(w,sign*.033,0,-.025,.034,.009,.028,0x8282f8);
+   dot(w,sign*.071,.009,.032,.009,.004,.009,0xfff8dc);
+ }
+ let posed=false;
+ return {reset(){if(posed){head.quaternion.copy(q);posed=false}},
+ step(t){
+   body.visible=dogState==='walk'&&t<5.4&&nightGarden<.55&&!reducedMotion.matches;
+   if(!body.visible)return;
+   const near=smoothRange(0,1.55,t),away=smoothRange(2.3,5.4,t);
+   const x=-.49*(1-near)+.078*sin(3*t)+.46*away;
+   body.position.set(x,.49+.33*(1-near)+.54*away+.028*sin(6*t),.54+.19*(1-near)+.48*away);
+   body.scale.setScalar(smoothRange(0,.38,t)*(1-smoothRange(4.68,5.4,t)));
+   body.rotation.set(.38+.15*sin(t*5),.38*sin(t*3),-.24*cos(t*3));
+   const flap=.67+.6*sin(t*27);
+   wings[0].rotation.z=-flap;wings[1].rotation.z=flap;
+   q.copy(head.quaternion);posed=true;
+   const f=smoothRange(0,.7,t)*(1-smoothRange(3.5,5.2,t));
+   head.rotateX(-.105*f);head.rotateY(.155*f*sin(1.46*t));head.rotateZ(-.35*x*f);
+ }};
+})();
+
 function dogTransition(state){
  const previous=dogActions[dogState],action=dogActions[state];
  action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1);
@@ -4784,7 +4879,7 @@ function dogStep(dt){
   if((walkPending||dogWait<=0)&&phaseTime>.41){walkPending=false;dogTransition('rise')}
  }else if(dogState==='rise'&&phaseTime>=dogClips.LieDown.duration-.16)dogTransition('walk');
  else if(dogState==='walk'){
-  const len=walkPath.getLength(),v=1.82*smoothRange(0,.38,phaseTime)*(.37+.63*smoothRange(0,.046,len-walkDistance));
+  const len=walkPath.getLength(),v=(1.82+(nightGarden<.55?.67*smoothRange(2,2.55,phaseTime)*(1-smoothRange(3.72,4.9,phaseTime)):0))*smoothRange(0,.38,phaseTime)*(.37+.63*smoothRange(0,.046,len-walkDistance));
   dogActions.walk.setEffectiveTimeScale(v);
   walkDistance=Math.min(len,walkDistance+v*ds*.066);
   setPawPath(walkPath,walkDistance/len,ds);
@@ -4792,7 +4887,9 @@ function dogStep(dt){
  }else if(dogState==='pause'){
   dogWait-=dt;if(dogWait<=0){if(walkPending){walkPending=false;dogTransition('walk')}else dogTransition('lie')}
  }else if(dogState==='lie'&&phaseTime>=dogClips.LieDown.duration-.16)dogTransition('rest');
+ springFriend.reset();
  dogMixer.update(ds);
+ springFriend.step(phaseTime);
  const fold=dogState==='rise'?1-phaseTime/2.1:dogState==='lie'?phaseTime/2.1:0;
  laosan.position.y=-.013*Math.sin(pi*fold)**4;
 }
@@ -6695,11 +6792,37 @@ function openPhotoPreview(idx){
 }
 
 // Screen Recording
-let mediaRecorder=null, recChunks=[], recStart=0, recTimerId=0;
+// CSS sky is outside WebGL. Composite only while the recorder runs.
+let springVideo=null;
+function makeSpringVideo(){
+ const out=document.createElement('canvas'),scale=Math.min(1,1920/Math.max(canvas.width,canvas.height));
+ out.width=Math.max(2,Math.round(canvas.width*scale/2)*2);
+ out.height=Math.max(2,Math.round(canvas.height*scale/2)*2);
+ const ctx=out.getContext('2d',{alpha:false}),sky=document.createElement('canvas');
+ sky.width=Math.max(2,Math.round(out.width/2));sky.height=Math.max(2,Math.round(out.height/2));
+ const bg=sky.getContext('2d',{alpha:false});
+ let last=-Infinity,lastSky=-Infinity,room=null,preset=null;
+ function draw(now){
+  if(now-last<32||!canvas.width||!canvas.height)return;
+  last=now;
+  if(room!==isIndoors||preset!==currentPreset||now-lastSky>=120){
+   room=isIndoors;preset=currentPreset;lastSky=now;
+   drawSkyBackdropToCtx(bg,sky.width,sky.height);
+  }
+  ctx.drawImage(sky,0,0,out.width,out.height);
+  const factor=Math.min(out.width/canvas.width,out.height/canvas.height);
+  const w=canvas.width*factor,h=canvas.height*factor;
+  ctx.drawImage(canvas,(out.width-w)/2,(out.height-h)/2,w,h);
+ }
+ renderer.render(world,cam);draw(performance.now());
+ const stream=out.captureStream(30);
+ return {draw,stream,release(){stream.getTracks().forEach(t=>t.stop());sky.width=out.width=1}};
+}
+let mediaRecorder=null,recStart=0,recTimerId=0;
 function toggleRecording(){
  const btn=document.getElementById('btnRecord'),badge=document.getElementById('recBadge');
  if(mediaRecorder&&mediaRecorder.state==='recording'){
-  mediaRecorder.stop();
+  springVideo=null;mediaRecorder.stop();
   clearInterval(recTimerId);
   btn.classList.remove('rec-active');badge.classList.remove('show');
   return;
@@ -6707,21 +6830,24 @@ function toggleRecording(){
  if(!canvas.captureStream||typeof MediaRecorder==='undefined'){
   showToast('当前浏览器不支持画布录屏，建议使用 Mac Chrome');return;
  }
- const stream=canvas.captureStream(30);
+ let stream,video;
  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
  try{
+  video=makeSpringVideo();stream=video.stream;
   mediaRecorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
- }catch(e){showToast('录屏启动失败，请使用 Mac Chrome');return}
- recChunks=[];
+ }catch(e){video?.release();showToast('录屏启动失败，请使用 Mac Chrome');return}
+ const recChunks=[],rec=mediaRecorder;
  mediaRecorder.ondataavailable=e=>{if(e.data.size>0)recChunks.push(e.data)};
  mediaRecorder.onstop=()=>{
-  const ext=mediaRecorder.mimeType.includes('mp4')?'mp4':'webm';
-  const blob=new Blob(recChunks,{type:mediaRecorder.mimeType||'video/webm'});
+  video.release();if(springVideo===video)springVideo=null;
+  const ext=rec.mimeType.includes('mp4')?'mp4':'webm';
+  const blob=new Blob(recChunks,{type:rec.mimeType||'video/webm'});
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download=`老三的小岛-春景录屏-${Date.now()}.${ext}`;a.click();
+  const a=document.createElement('a');a.href=url;a.download=`老三的小岛-春景录屏-${Date.now()}.${ext}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   showToast('🎥 录屏已保存下载');
  };
- mediaRecorder.start(250);
+ try{mediaRecorder.start(250);springVideo=video}
+ catch(e){video.release();showToast('无法启动录屏');return}
  recStart=Date.now();
  btn.classList.add('rec-active');badge.classList.add('show');
  recTimerId=setInterval(()=>{
@@ -7075,6 +7201,7 @@ function animate(now){
  }
 
  if(!isIndoors)yardMotion(Math.min(.1,roomElapsed),wind,now);
+ cherrySteps(Math.min(.1,roomElapsed),!isIndoors&&active!==5&&dogAnchor.visible&&!document.hidden&&!reducedMotion.matches,dogState==='walk',dogAnchor);
  // 7. New Decor Motion (Pinwheel, Wind Chime, Hearth Flame) & Laosan Interactive FX
  pwBlades.rotation.z-=dt*1.9;
  chime.rotation.z=sin(t*1.75)*.08;
@@ -7164,6 +7291,7 @@ function animate(now){
  orbit.update();
  clearance();
  renderer.render(world,cam);
+ if(springVideo)springVideo.draw(now);
 }
 
 renderer.shadowMap.needsUpdate=true;

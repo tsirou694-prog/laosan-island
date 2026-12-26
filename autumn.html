@@ -5894,8 +5894,150 @@ function yardMotion(a,dt){
  return 0;
 }
 prepareYard();
+// Paw-driven litter. Simulate in the path's frame so petals stay behind the moving dog.
+function makePawScatter(root,dog,geometry,spring){
+  const mesh=new xu(geometry,new me({color:0xffffff,side:2,roughness:.84,
+    emissive:spring?0x421322:0x613007,emissiveIntensity:spring?.14:.46}),12);
+  mesh.name=spring?'LaosanCherrySteps':'LaosanGinkgoSteps';
+  mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;mesh.raycast=()=>{};root.add(mesh);
+  const paws=[],pool=[],tmp=new ce(),pos=V(),tint=new Mt();
+  dog.traverse(b=>{
+    const m=/^FrontPaw([LR])$/.exec(b.name.replace(/[._]/g,''));
+    if(b.isBone&&m)paws.push({b,armed:false});
+  });
+  const colors=spring?[0xff86af,0xffc4d8,0xfff1ee]:[0xffc336,0xf29322,0xffdc55];
+  for(let i=0;i<12;i++)pool.push({life:0,age:0});
+  let cursor=0;
+  function scatter(p,yaw,side){
+    if(spring&&Math.abs(p.x)<1.60&&Math.abs(p.z)<1.17)return;
+    const ground=spring?gardenSurface(p):surface(p.x,p.z);
+    for(let k=0;k<(spring?3:2);k++){
+      const v=pool[cursor];cursor=(cursor+1)%pool.length;
+      const a=yaw+side*(.83+k*.63+Math.random()*.28);
+      const range=(spring?.19:.15)+Math.random()*.16;
+      v.x=p.x;v.y=ground+.012;v.z=p.z;
+      v.dx=sin(a)*range;v.dz=cos(a)*range;
+      v.height=(spring?.135:.076)+Math.random()*(spring?.135:.095);
+      v.age=0;v.life=(spring?.72:.56)+Math.random()*.25;
+      v.angle=a;v.size=(spring?.088:.105)+Math.random()*.04;v.color=colors[k];
+    }
+  }
+  return function step(dt,visible,walking,anchor){
+    if(!visible||!walking)for(const paw of paws)paw.armed=false;
+    if(!visible){
+      if(mesh.visible)for(const v of pool)v.life=0;
+      mesh.visible=false;mesh.count=0;return;
+    }
+    if(walking)for(const paw of paws){
+      paw.b.getWorldPosition(pos);dog.worldToLocal(pos);
+      // Walk clip in rig space: stance .033, apex .058.
+      if(pos.y>.048)paw.armed=true;
+      if(!paw.armed||pos.y>.037)continue;
+      paw.armed=false;
+      const side=pos.x<0?-1:1;
+      dog.localToWorld(pos);root.worldToLocal(pos);
+      scatter(pos,anchor.rotation.y,side);
+    }
+    let n=0;
+    for(const v of pool){
+      if(v.age>=v.life)continue;
+      const u=Math.min(1,(v.age+=dt)/v.life),ease=u*(2-u);
+      const arc=4*u*(1-u),curl=sin(tau*u)*arc*.041;
+      tmp.position.set(v.x+ease*v.dx+curl,v.y+v.height*arc,v.z+ease*v.dz-curl*.45);
+      tmp.rotation.set(arc*.88+sin(tau*u)*.45,v.angle+u*3.3,arc*1.28);
+      tmp.scale.setScalar(v.size*Math.min(1,u*10,(1-u)*4));
+      tmp.updateMatrix();mesh.setMatrixAt(n,tmp.matrix);
+      mesh.setColorAt(n++,tint.setHex(v.color));
+    }
+    mesh.count=n;mesh.visible=n>0;
+    if(n){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;}
+  };
+}
+const moonWalker=actors.find(a=>a.key==='Moon'&&a.who==='LAOSAN');
+const autumnCrown=(()=>{
+ const head=moonWalker.d.getObjectByName('Head'),q=head.quaternion.clone();
+ const leaf=mesh(head,ginkgoLeafGeo,new me({color:0xffc22b,side:2,emissive:0xe78813,emissiveIntensity:.53}),0,0,0,false);
+ leaf.name='GinkgoCrown';leaf.raycast=()=>{};leaf.visible=false;
+ let time=0,posed=false;
+ return {reset(){if(posed){head.quaternion.copy(q);posed=false}},
+ step(dt,on){
+   if(!on){time=0;leaf.visible=false;return}
+   time=(time+dt)%24;const t=time;
+   leaf.visible=t>.35&&t<6.4;
+   if(!leaf.visible)return;
+   const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+   if(t>=2.32&&t-dt<2.32)fallCue("Moon",true);
+   const high=1-ease((t-.35)/1.95),u=Math.max(0,t-4.52);
+   const k=sin(pi*Math.min(1,Math.max(0,(t-4.16)/.83)))**2;
+   q.copy(head.quaternion);posed=true;
+   head.rotateY(.245*k*sin((t-4.16)*23));head.rotateZ(.075*k*cos((t-4.16)*23));
+   const y=.203+.8*high+.38*u-.43*u*u,z=-.028+.085*high+.11*u;
+   leaf.position.set(.012+high*.22*sin(4*t)+.49*u+.063*sin(6*u),.21*y+.978*z,-.978*y+.21*z);
+   leaf.rotation.set(-1.14+.6*high*sin(5*t)+u*3,.22+u*2,.12+high*cos(6*t)+u);
+   leaf.scale.setScalar(.144*ease((t-.35)/.34)*(1-ease((u-1.28)/.39)));
+ }};
+})();
+
+const ginkgoSteps=makePawScatter(family.Moon,moonWalker.d,ginkgoLeafGeo,false);
 
 // Rest-space neck pivots, lower and upper blend planes, local rotation vector in degrees.
+// Eye coordinates in each mesh's rest space. Leave the portrait sunglasses alone.
+function fallEyes(a){
+ const girl=a.who==='SIROU',journal=a.key==='Journal',m=a.d.children[0];
+ const y=girl?(journal?.825:.82):(journal?.839:.858),z=girl?(journal?.043:.032):(journal?.078:.083);
+ const blink={value:0};a.lids=blink;a.nextBlink=1+Math.random()*4;
+ const mat=m.material=m.material.clone();
+ mat.customProgramCacheKey=()=>a.key+a.who+'Lids4';
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.fallBlink=blink;
+  sh.vertexShader='varying vec3 fallRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfallRest=position;');
+  sh.fragmentShader='varying vec3 fallRest;uniform float fallBlink;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    if(fallBlink>0.001){
+      vec2 p=vec2(abs(fallRest.x)-${girl?.054:.056},fallRest.y-${y})/vec2(${girl?.036:.031},.025);
+      p.y-=p.x*${girl?.16:.06};
+      float mask=(1.-smoothstep(.96,1.22,length(p)))*(1.-smoothstep(.025,.039,abs(fallRest.z-${z})));
+      float line=1.27-1.47*fallBlink+.18*p.x*p.x;
+      float lid=smoothstep(line-.08,line+.06,p.y)+1.-smoothstep(-1.26+.98*fallBlink,-1.13+.98*fallBlink,p.y);
+      float lash=(1.-smoothstep(.042,.112,abs(p.y-line)))*(1.-smoothstep(.57,.81,abs(p.x)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.961,.51,.292),mask*min(1.,lid));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.052,.022,.014),mask*lash*smoothstep(.21,.8,fallBlink));
+    }`);
+ };
+}
+function fallCue(key,dog){
+ if(key==='Portrait'||reducedMotion.matches)return;
+ const pair=actors.filter(a=>a.key===key&&a.who!=='LAOSAN');
+ if(Math.random()<.5)pair.reverse();
+ pair.forEach((a,i)=>{
+   if(a.focus||(dog&&i&&Math.random()<.44))return;
+   const girl=a.who==='SIROU',journal=key==='Journal';
+   const yaw=dog?(journal?(girl?4:6):(girl?-5:5)):(girl?5:-5);
+   a.focus={age:-(i?.43+Math.random()*.38:.1),yaw,pitch:dog?5:-1};
+ });
+}
+let autumnKey='',nextMeeting=3;
+function fallLife(dt){
+ const scene=currentSceneKey();
+ if(scene!==autumnKey||reducedMotion.matches||showPlaceholders){
+   autumnKey=scene;nextMeeting=3.1;
+   for(const a of actors)if(a.lids){a.lids.value=0;a.focus=null;a.nod.fill(0)}
+ }
+ if(scene==='Portrait'||reducedMotion.matches||showPlaceholders||document.hidden)return;
+ if((nextMeeting-=dt)<=0){fallCue(scene,false);nextMeeting=11+Math.random()*8}
+ for(const a of actors)if(a.key===scene&&a.lids){
+   const t=-(a.nextBlink-=dt);
+   a.lids.value=t<0?0:Math.max(0,Math.min(1,t/.095,(.275-t)/.145));
+   if(t>.275)a.nextBlink=3.15+Math.random()*3.6;
+   const f=a.focus;
+   if(!f)continue;
+   f.age+=dt;
+   const k=Math.max(0,Math.min(1,f.age/.57,(2.46-f.age)/.78)),v=k*k*(3-2*k);
+   a.nod[0]*=1-v;
+   a.nod[1]=v*f.yaw/6;a.nod[2]=v*f.pitch/6;
+   if(f.age>=2.46)a.focus=null;
+ }
+}
+
 function initNod(a,p){
  const [y,z,lo,hi,xr,yr,zr]=p,m=a.d.children[0],g=m.geometry;
  const axis=V(xr,yr,zr),angle=axis.length()*pi/180;axis.normalize();
@@ -5912,6 +6054,21 @@ function initNod(a,p){
       dst.setXYZ(i,v.x,v.y,v.z);
    }
    g.morphAttributes[name]=[dst];
+ }
+ if(a.key!=='Portrait'){
+   for(const axis of [V(0,1,0),V(1,0,0)])for(const name of ['position','normal']){
+     const src=g.attributes[name],dst=src.clone();
+     for(let i=0;i<src.count;i++){
+       const u=min(1,max(0,(g.attributes.position.getY(i)-lo)/(hi-lo)));
+       if(!u)continue;
+       v.fromBufferAttribute(src,i);if(name==='position')v.sub(pivot);
+       v.applyAxisAngle(axis,pi/30*u*u*(3-2*u));
+       if(name==='position')v.add(pivot);
+       dst.setXYZ(i,v.x,v.y,v.z);
+     }
+     g.morphAttributes[name].push(dst);
+   }
+   fallEyes(a);
  }
  m.updateMorphTargets();
  a.nod=m.morphTargetInfluences;a.delay=(a.who==='LEE'?4.3:1.4)+Math.random()*1.4;
@@ -6610,6 +6767,7 @@ function updateActorBubbles(){
 function triggerActorInteract(a){
   a.interactT=1.0;
   if(a.who==='LAOSAN'){
+    fallCue(a.key,true);
     if(a.earActions&&a.earActions.length){
       const act=a.earActions[Math.random()<.5?0:1];
       act.reset().setEffectiveWeight(1).play();
@@ -6746,8 +6904,10 @@ function animate(now){
         const action=a.earActions[Math.random()<.5?0:1];
         action.reset().setLoop(2200,1).setEffectiveWeight(1);
         action.clampWhenFinished=true;action.play();
+        if(Math.random()<.31)fallCue(a.key,true);
         a.detailAt=a.mixer.time+2.4+Math.random()*2.9;
       }
+      if(a===moonWalker)autumnCrown.reset();
       a.d.position.y=a.baseY;const pulse=yardMotion(a,dt);a.mixer.update(dt);
       a.blink(dt,false,nightGarden,false);
       // Light bounce pulse on click (keeps feet grounded when idle)
@@ -6757,6 +6917,10 @@ function animate(now){
       moveHead(a,dt,bounce);
     }
   }
+  fallLife(dt);
+  autumnCrown.step(dt,!isIndoors&&isShown(family.Moon)&&!document.hidden&&!reducedMotion.matches);
+  ginkgoSteps(dt,!isIndoors&&isShown(family.Moon)&&!document.hidden&&!reducedMotion.matches,
+    moonWalker.elapsed>0&&moonWalker.stride.weight>.45,moonWalker.holder);
   updateActorBubbles();
   renderer.render(world,cam);
 }
